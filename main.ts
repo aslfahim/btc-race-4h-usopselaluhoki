@@ -29,7 +29,7 @@
 //   - Band pacer (only when flat): on a close at or below the lower band
 //     of a tighter Bollinger (10 bars, 1 sigma) with a 5-bar dip of at
 //     least 3 bps confirmed by a non-falling last bar, buy $100; sell
-//     everything at the 10-bar SMA or at entry +18 / -14 bps. The pacer
+//     everything at the 10-bar SMA or at entry +30 / -20 bps. The pacer
 //     exists to keep trade count above the 20-trade guardrail on quiet
 //     windows.
 // All band and return comparisons are exact cross-multiplied BigInt
@@ -64,17 +64,17 @@ const BAND_N = 20;
 const BAND_SIGMA = 2n;
 const BAND_ENTRY_SIGMA_NUM = 3n; // entries trigger at 1.5 sigma below the SMA
 const BAND_ENTRY_SIGMA_DEN = 2n; // (exits still use the full 2-sigma bands)
-const BAND_SLICES = 5;
+const BAND_SLICES = 4;
 const BAND_ADD_GAP = 2; // bars between slice buys
 const BAND_TP_BPS = 60;
 const BAND_SL_BPS = 50;
 // Pacer parameters.
 const PACER_N = 10;
 const PACER_SIGMA = 1n;
-const PACER_DIP_BPS = 2;
+const PACER_DIP_BPS = 6;
 const PACER_RET_N = 5;
-const PACER_TP_BPS = 18;
-const PACER_SL_BPS = 14;
+const PACER_TP_BPS = 30;
+const PACER_SL_BPS = 20;
 
 // ---------------------------------------------------------------- dev data
 
