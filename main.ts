@@ -23,13 +23,13 @@
 // never peeks at the future:
 //   - Band trade: on a close at or below the lower Bollinger entry line
 //     (20 bars, 1.5 sigma below the SMA) AND a sharp 10-bar dip of at
-//     least 30 bps, buy a $200 slice; up to 4 slices, each next one
+//     least 20 bps, buy a $200 slice; up to 3 slices, each next one
 //     at least 2 bars after the previous buy. Sell one slice when the
-//     close reaches the mid-band (20-bar SMA) or average entry +60 bps;
-//     sell everything at the upper band or at average entry -50 bps.
+//     close reaches the mid-band (20-bar SMA) or average entry +45 bps;
+//     sell everything at the upper band or at average entry -35 bps.
 //   - Band pacer (only when flat): on a close at or below the half-sigma
 //     line of a tighter Bollinger (10 bars, 1 sigma) with a 5-bar dip of
-//     at least 8 bps confirmed by a non-falling last bar, buy $100; sell
+//     at least 4 bps, buy $100; sell
 //     everything on a 5-bar bounce of 8 bps or at entry +25 / -15 bps.
 //     exists to keep trade count above the 20-trade guardrail on quiet
 //     windows.
@@ -65,16 +65,16 @@ const BAND_N = 20;
 const BAND_SIGMA = 2n;
 const BAND_ENTRY_SIGMA_NUM = 3n; // entries trigger at 1.5 sigma below the SMA
 const BAND_ENTRY_SIGMA_DEN = 2n; // (exits still use the full 2-sigma bands)
-const BAND_SLICES = 4;
+const BAND_SLICES = 3;
 const BAND_ADD_GAP = 2; // bars between slice buys
-const BAND_TP_BPS = 60;
-const BAND_SL_BPS = 50;
+const BAND_TP_BPS = 45;
+const BAND_SL_BPS = 35;
 const SHARP_N = 10; // band entries need a sharp dip as well, not just a band touch
-const SHARP_DIP_BPS = 30;
+const SHARP_DIP_BPS = 20;
 // Pacer parameters.
 const PACER_N = 10;
 const PACER_SIGMA = 1n;
-const PACER_DIP_BPS = 8;
+const PACER_DIP_BPS = 4;
 const PACER_RET_N = 5;
 const PACER_TP_BPS = 25;
 const PACER_SL_BPS = 15;
@@ -521,7 +521,6 @@ await runBars({
       tight !== null &&
       belowPacerLine(px, tight) &&
       retBelow(S, PACER_RET_N, PACER_DIP_BPS) &&
-      lastBarUp(S) &&
       cash >= MIN_NOTIONAL
     ) {
       const notional = cash >= PACER_SLICE ? PACER_SLICE : cash;
