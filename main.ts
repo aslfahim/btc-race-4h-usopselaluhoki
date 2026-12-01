@@ -21,15 +21,16 @@
 // race mode forever. There it runs a causal Bollinger mean-reversion
 // engine over the bars this run actually received, so it starts cold and
 // never peeks at the future:
-//   - Band trade: on a close at or below the lower Bollinger band
-//     (20 bars, 2 sigma), buy a $200 slice; up to 4 slices, each next one
-//     at least 3 bars after the previous buy. Sell one slice when the
+//   - Band trade: on a close at or below the lower Bollinger entry line
+//     (20 bars, 1.5 sigma below the SMA) AND a sharp 10-bar dip of at
+//     least 30 bps, buy a $200 slice; up to 4 slices, each next one
+//     at least 2 bars after the previous buy. Sell one slice when the
 //     close reaches the mid-band (20-bar SMA) or average entry +60 bps;
 //     sell everything at the upper band or at average entry -50 bps.
-//   - Band pacer (only when flat): on a close at or below the lower band
-//     of a tighter Bollinger (10 bars, 1 sigma) with a 5-bar dip of at
-//     least 3 bps confirmed by a non-falling last bar, buy $100; sell
-//     everything at the 10-bar SMA or at entry +30 / -20 bps. The pacer
+//   - Band pacer (only when flat): on a close at or below the half-sigma
+//     line of a tighter Bollinger (10 bars, 1 sigma) with a 5-bar dip of
+//     at least 8 bps confirmed by a non-falling last bar, buy $100; sell
+//     everything on a 5-bar bounce of 8 bps or at entry +25 / -15 bps.
 //     exists to keep trade count above the 20-trade guardrail on quiet
 //     windows.
 // All band and return comparisons are exact cross-multiplied BigInt
@@ -68,13 +69,16 @@ const BAND_SLICES = 4;
 const BAND_ADD_GAP = 2; // bars between slice buys
 const BAND_TP_BPS = 60;
 const BAND_SL_BPS = 50;
+const SHARP_N = 10; // band entries need a sharp dip as well, not just a band touch
+const SHARP_DIP_BPS = 30;
 // Pacer parameters.
 const PACER_N = 10;
 const PACER_SIGMA = 1n;
-const PACER_DIP_BPS = 6;
+const PACER_DIP_BPS = 8;
 const PACER_RET_N = 5;
-const PACER_TP_BPS = 30;
-const PACER_SL_BPS = 20;
+const PACER_TP_BPS = 25;
+const PACER_SL_BPS = 15;
+const PACER_EXIT_BPS = 8;
 
 // ---------------------------------------------------------------- dev data
 
@@ -307,6 +311,15 @@ function retBelow(s: BotState, n: number, xBps: number): boolean {
   return now * BPS < then * (BPS - BigInt(xBps));
 }
 
+/** True when the n-bar return ending at the latest close is above +x bps. */
+function retAbove(s: BotState, n: number, xBps: number): boolean {
+  const len = s.hist.length;
+  if (len <= n) return false;
+  const now = s.hist[len - 1];
+  const then = s.hist[len - 1 - n];
+  return now * BPS > then * (BPS + BigInt(xBps));
+}
+
 /** True when the latest close is at least the previous close (bounce). */
 function lastBarUp(s: BotState): boolean {
   const len = s.hist.length;
@@ -480,16 +493,16 @@ await runBars({
           S.posLegs < BAND_SLICES &&
           seq - S.lastBuyBar >= BAND_ADD_GAP &&
           belowEntryBand(px, band) &&
+          retBelow(S, SHARP_N, SHARP_DIP_BPS) &&
           cash >= BAND_SLICE
         ) {
           return buyOrder(S, BAND_SLICE, 'band', 'b');
         }
         return [];
       }
-      // Pacer position: sell everything at the tight SMA or at +18 / -14 bps.
-      const tight = bollinger(S.hist, PACER_N, PACER_SIGMA);
+      // Pacer position: sell everything on a 5-bar bounce, or at +25 / -15 bps.
       if (
-        (tight !== null && px >= tight.sma) ||
+        retAbove(S, PACER_RET_N, PACER_EXIT_BPS) ||
         atLeast(px, avg, PACER_TP_BPS) ||
         atMost(px, avg, PACER_SL_BPS)
       ) {
@@ -498,8 +511,8 @@ await runBars({
       return [];
     }
 
-    // Flat: band entry first, then the pacer.
-    if (belowEntryBand(px, band) && cash >= MIN_NOTIONAL) {
+    // Flat: band entry first (band touch AND a sharp 10-bar dip), then the pacer.
+    if (belowEntryBand(px, band) && retBelow(S, SHARP_N, SHARP_DIP_BPS) && cash >= MIN_NOTIONAL) {
       const notional = cash >= BAND_SLICE ? BAND_SLICE : cash;
       return buyOrder(S, notional, 'band', 'b');
     }
@@ -508,6 +521,7 @@ await runBars({
       tight !== null &&
       belowPacerLine(px, tight) &&
       retBelow(S, PACER_RET_N, PACER_DIP_BPS) &&
+      lastBarUp(S) &&
       cash >= MIN_NOTIONAL
     ) {
       const notional = cash >= PACER_SLICE ? PACER_SLICE : cash;
