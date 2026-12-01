@@ -25,12 +25,12 @@
 //     (20 bars, 1.5 sigma below the SMA) AND a sharp 10-bar dip of at
 //     least 35 bps, buy a $150 slice; up to 4 slices, each next one
 //     at least 2 bars after the previous buy and 15 bps below average entry. Sell one slice when the
-//     close reaches the mid-band (20-bar SMA) or average entry +65 bps;
+//     close reaches the mid-band (20-bar SMA) or average entry +40 bps;
 //     sell everything at the upper band or at average entry -80 bps.
 //   - Band pacer (only when flat): on a close at or below the half-sigma
 //     line of a tighter Bollinger (10 bars, 1 sigma) with a 5-bar dip of
 //     at least 4 bps, buy $100; sell
-//     everything on a 5-bar bounce of 2 bps or at entry +20 / -15 bps.
+//     everything on a 5-bar bounce of 5 bps or at entry +30 / -15 bps.
 //     exists to keep trade count above the 20-trade guardrail on quiet
 //     windows.
 // All band and return comparisons are exact cross-multiplied BigInt
@@ -68,7 +68,7 @@ const BAND_ENTRY_SIGMA_DEN = 2n; // (exits still use the full 2-sigma bands)
 const BAND_SLICES = 4;
 const BAND_ADD_GAP = 2; // bars between slice buys
 const BAND_ADD_STEP_BPS = 15; // a new slice needs price 15 bps below avg entry
-const BAND_TP_BPS = 65;
+const BAND_TP_BPS = 40;
 const BAND_SL_BPS = 80;
 const SHARP_N = 10; // band entries need a sharp dip as well, not just a band touch
 const SHARP_DIP_BPS = 35;
@@ -77,9 +77,9 @@ const PACER_N = 10;
 const PACER_SIGMA = 1n;
 const PACER_DIP_BPS = 4;
 const PACER_RET_N = 5;
-const PACER_TP_BPS = 20;
+const PACER_TP_BPS = 30;
 const PACER_SL_BPS = 15;
-const PACER_EXIT_BPS = 2;
+const PACER_EXIT_BPS = 5;
 
 // ---------------------------------------------------------------- dev data
 
