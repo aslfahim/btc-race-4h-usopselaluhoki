@@ -62,14 +62,16 @@ const DP_BUY_MARGIN_BPS = 10n;
 // Bollinger parameters.
 const BAND_N = 20;
 const BAND_SIGMA = 2n;
-const BAND_SLICES = 4;
-const BAND_ADD_GAP = 3; // bars between slice buys
+const BAND_ENTRY_SIGMA_NUM = 3n; // entries trigger at 1.5 sigma below the SMA
+const BAND_ENTRY_SIGMA_DEN = 2n; // (exits still use the full 2-sigma bands)
+const BAND_SLICES = 5;
+const BAND_ADD_GAP = 2; // bars between slice buys
 const BAND_TP_BPS = 60;
 const BAND_SL_BPS = 50;
 // Pacer parameters.
 const PACER_N = 10;
 const PACER_SIGMA = 1n;
-const PACER_DIP_BPS = 3;
+const PACER_DIP_BPS = 2;
 const PACER_RET_N = 5;
 const PACER_TP_BPS = 18;
 const PACER_SL_BPS = 14;
@@ -321,6 +323,19 @@ function atMost(price: bigint, avg: bigint, xBps: number): boolean {
   return price * BPS <= avg * (BPS - BigInt(xBps));
 }
 
+/** True when the price is at or below the 1.5-sigma entry line (SMA - 1.5 sd). */
+function belowEntryBand(px: bigint, band: Bands): boolean {
+  return (
+    px * BAND_ENTRY_SIGMA_DEN <=
+    band.sma * BAND_ENTRY_SIGMA_DEN - BAND_ENTRY_SIGMA_NUM * band.sd
+  );
+}
+
+/** True when the price is at or below the tight pacer's half-sigma line. */
+function belowPacerLine(px: bigint, tight: Bands): boolean {
+  return 2n * px <= 2n * tight.sma - tight.sd;
+}
+
 function newClientId(s: BotState, tag: string): string {
   return `${tag}${s.nextId++}`;
 }
@@ -464,7 +479,7 @@ await runBars({
         if (
           S.posLegs < BAND_SLICES &&
           seq - S.lastBuyBar >= BAND_ADD_GAP &&
-          px <= band.lower &&
+          belowEntryBand(px, band) &&
           cash >= BAND_SLICE
         ) {
           return buyOrder(S, BAND_SLICE, 'band', 'b');
@@ -484,16 +499,15 @@ await runBars({
     }
 
     // Flat: band entry first, then the pacer.
-    if (px <= band.lower && cash >= MIN_NOTIONAL) {
+    if (belowEntryBand(px, band) && cash >= MIN_NOTIONAL) {
       const notional = cash >= BAND_SLICE ? BAND_SLICE : cash;
       return buyOrder(S, notional, 'band', 'b');
     }
     const tight = bollinger(S.hist, PACER_N, PACER_SIGMA);
     if (
       tight !== null &&
-      px <= tight.lower &&
+      belowPacerLine(px, tight) &&
       retBelow(S, PACER_RET_N, PACER_DIP_BPS) &&
-      lastBarUp(S) &&
       cash >= MIN_NOTIONAL
     ) {
       const notional = cash >= PACER_SLICE ? PACER_SLICE : cash;
