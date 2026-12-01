@@ -23,8 +23,8 @@
 // never peeks at the future:
 //   - Band trade: on a close at or below the lower Bollinger entry line
 //     (20 bars, 1.5 sigma below the SMA) AND a sharp 10-bar dip of at
-//     least 20 bps, buy a $200 slice; up to 4 slices, each next one
-//     at least 2 bars after the previous buy. Sell one slice when the
+//     least 35 bps, buy a $150 slice; up to 4 slices, each next one
+//     at least 2 bars after the previous buy and 15 bps below average entry. Sell one slice when the
 //     close reaches the mid-band (20-bar SMA) or average entry +65 bps;
 //     sell everything at the upper band or at average entry -80 bps.
 //   - Band pacer (only when flat): on a close at or below the half-sigma
@@ -51,7 +51,7 @@ const BPS = 10000n;
 const FEE_BPS = 4n;
 const SLIP_BPS = 2n;
 const MIN_NOTIONAL = 100000000n; // $100 in micro-USDC
-const BAND_SLICE = 200000000n; // $200 Bollinger-band slice
+const BAND_SLICE = 150000000n; // $150 Bollinger-band slice
 const PACER_SLICE = 100000000n; // $100 pacer slice
 const MAX_SLIP_BPS = 100;
 const SYMBOL = 'CBBTC';
@@ -67,10 +67,11 @@ const BAND_ENTRY_SIGMA_NUM = 3n; // entries trigger at 1.5 sigma below the SMA
 const BAND_ENTRY_SIGMA_DEN = 2n; // (exits still use the full 2-sigma bands)
 const BAND_SLICES = 4;
 const BAND_ADD_GAP = 2; // bars between slice buys
+const BAND_ADD_STEP_BPS = 15; // a new slice needs price 15 bps below avg entry
 const BAND_TP_BPS = 65;
 const BAND_SL_BPS = 80;
 const SHARP_N = 10; // band entries need a sharp dip as well, not just a band touch
-const SHARP_DIP_BPS = 20;
+const SHARP_DIP_BPS = 35;
 // Pacer parameters.
 const PACER_N = 10;
 const PACER_SIGMA = 1n;
@@ -494,6 +495,7 @@ await runBars({
           seq - S.lastBuyBar >= BAND_ADD_GAP &&
           belowEntryBand(px, band) &&
           retBelow(S, SHARP_N, SHARP_DIP_BPS) &&
+          atMost(px, avg, BAND_ADD_STEP_BPS) &&
           cash >= BAND_SLICE
         ) {
           return buyOrder(S, BAND_SLICE, 'band', 'b');
